@@ -5,34 +5,19 @@ on:
   workflow_dispatch:
   push:
     branches: ["main", "master"]
-    paths:
-      - "app/**"
-      - "gradle/**"
-      - "*.gradle.kts"
-      - "gradle.properties"
-      - ".github/workflows/android.yml"
   pull_request:
-    paths:
-      - "app/**"
-      - "gradle/**"
-      - "*.gradle.kts"
-      - "gradle.properties"
-      - ".github/workflows/android.yml"
 
 permissions:
   contents: read
-
-env:
-  ANDROID_HOME: /usr/local/lib/android/sdk
-  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
 jobs:
   build:
     name: Build debug and release APKs
     runs-on: ubuntu-latest
     timeout-minutes: 45
+
     steps:
-      - name: Check out source
+      - name: Checkout source
         uses: actions/checkout@v7
 
       - name: Set up Java 17
@@ -41,42 +26,35 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Accept Android SDK licences and install SDK packages
+      - name: Install Android SDK 36
         shell: bash
         run: |
           set -euo pipefail
-          SDKMANAGER="$(command -v sdkmanager || true)"
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+
           if [ -z "$SDKMANAGER" ]; then
-            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
-          fi
-          if [ -z "$SDKMANAGER" ]; then
-            echo "::error::Android sdkmanager was not found."
+            echo "::error::sdkmanager not found"
             exit 1
           fi
 
-          set +o pipefail
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || LICENSE_STATUS=$?
-          set -o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
 
-          LICENSE_STATUS="${LICENSE_STATUS:-0}"
-          if [ "$LICENSE_STATUS" -ne 0 ]; then
-            echo "::error::Android SDK licence acceptance failed."
-            exit "$LICENSE_STATUS"
-          fi
-
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
+          "$SDKMANAGER" --sdk_root="$SDK_ROOT" \
             "platform-tools" \
-            "platforms;android-37" \
-            "build-tools;37.0.0"
+            "platforms;android-36" \
+            "build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Ensure Gradle wrapper is executable
-        run: chmod +x ./gradlew
-
       - name: Build APKs
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleRelease
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon --stacktrace \
+            :app:assembleDebug \
+            :app:assembleRelease
 
       - name: Upload APKs
         uses: actions/upload-artifact@v7
