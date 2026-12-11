@@ -6,17 +6,14 @@ plugins {
 
 android {
     namespace = "com.vvtool.vitremote"
-
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.vvtool.vitremote"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.3"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     buildTypes {
